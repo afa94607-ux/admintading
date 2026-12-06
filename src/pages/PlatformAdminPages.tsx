@@ -96,6 +96,21 @@ export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) =
     }
   };
 
+  const updateAdministrator = async (
+    id: number,
+    payload: { roleCode?: string; status?: 'active' | 'disabled'; newPassword?: string }
+  ) => {
+    setMsg('');
+    setError('');
+    try {
+      await adminApi(`/api/admin/administrators/${id}`, { method: 'PATCH', body: payload });
+      setMsg(t('platform.adminUpdated'));
+      await load();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   if (subPage.startsWith('ann-')) {
     return (
       <div className="space-y-4">
@@ -270,6 +285,7 @@ export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) =
                 <th className="p-2.5">{t('platform.role')}</th>
                 <th className="p-2.5">{t('common.status')}</th>
                 <th className="p-2.5">{t('users.twoFa')}</th>
+                <th className="p-2.5">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -277,12 +293,57 @@ export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) =
                 <tr key={a.id} className="border-b border-slate-100">
                   <td className="p-2.5 font-medium">{a.username}</td>
                   <td className="p-2.5">{a.email}</td>
-                  <td className="p-2.5">{a.roleCode}</td>
-                  <td className="p-2.5 text-[#13C66B]">
-                    {a.status === 'active' ? t('common.active') : a.status}
+                  <td className="p-2.5">
+                    <select
+                      value={a.roleCode}
+                      onChange={(e) => updateAdministrator(a.id, { roleCode: e.target.value })}
+                      className="px-2 py-1 border border-slate-300 rounded bg-white text-xs"
+                    >
+                      {roles.map((r) => (
+                        <option key={r.roleCode} value={r.roleCode}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="p-2.5">
+                    <span
+                      className={
+                        a.status === 'active' ? 'text-[#13C66B] font-medium' : 'text-[#FF4D4F] font-medium'
+                      }
+                    >
+                      {a.status === 'active' ? t('common.active') : t('common.disabled')}
+                    </span>
                   </td>
                   <td className="p-2.5">
                     {a.twoFactorEnabled ? t('common.enabled') : t('common.off')}
+                  </td>
+                  <td className="p-2.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateAdministrator(a.id, {
+                          status: a.status === 'active' ? 'disabled' : 'active',
+                        })
+                      }
+                      className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
+                    >
+                      {a.status === 'active'
+                        ? t('platform.disableAdmin')
+                        : t('platform.enableAdmin')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pw = window.prompt(t('platform.newPasswordPrompt'));
+                        if (pw && pw.length >= 10) {
+                          updateAdministrator(a.id, { newPassword: pw });
+                        }
+                      }}
+                      className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
+                    >
+                      {t('platform.resetPasswordBtn')}
+                    </button>
                   </td>
                 </tr>
               ))}
