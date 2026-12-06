@@ -11,7 +11,7 @@
   },
   "vars": {
     "APP_MODE": "admin_panel",
-    "API_ORIGIN": "",
-    "SHARED_API_ORIGIN": ""
+    "API_ORIGIN": "https://trading-platform-api-production-db18a669.up.railway.app",
+    "SHARED_API_ORIGIN": "https://trading-platform-api-production-db18a669.up.railway.app"
   }
 }
