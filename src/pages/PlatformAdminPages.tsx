@@ -297,20 +297,33 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
             <tbody>
               {admins.map((a) => (
                 <tr key={a.id} className="border-b border-slate-100">
-                  <td className="p-2.5 font-medium">{a.username}</td>
+                  <td className="p-2.5 font-medium">
+                    <span>{a.username}</span>
+                    {a.isOwner && (
+                      <span className="ml-2 px-1.5 py-0.5 rounded bg-blue-50 text-[#1890FF] text-[10px] font-semibold">
+                        {t('platform.protectedOwner')}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-2.5">{a.email}</td>
                   <td className="p-2.5">
-                    <select
-                      value={a.roleCode}
-                      onChange={(e) => updateAdministrator(a.id, { roleCode: e.target.value })}
-                      className="px-2 py-1 border border-slate-300 rounded bg-white text-xs"
-                    >
-                      {roles.map((r) => (
-                        <option key={r.roleCode} value={r.roleCode}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </select>
+                    {a.isOwner ? (
+                      <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium">
+                        {roles.find((r) => r.roleCode === a.roleCode)?.name || a.roleCode}
+                      </span>
+                    ) : (
+                      <select
+                        value={a.roleCode}
+                        onChange={(e) => updateAdministrator(a.id, { roleCode: e.target.value })}
+                        className="px-2 py-1 border border-slate-300 rounded bg-white text-xs"
+                      >
+                        {roles.map((r) => (
+                          <option key={r.roleCode} value={r.roleCode}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </td>
                   <td className="p-2.5">
                     <span
@@ -325,19 +338,21 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
                     {a.twoFactorEnabled ? t('common.enabled') : t('common.off')}
                   </td>
                   <td className="p-2.5 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateAdministrator(a.id, {
-                          status: a.status === 'active' ? 'disabled' : 'active',
-                        })
-                      }
-                      className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
-                    >
-                      {a.status === 'active'
-                        ? t('platform.disableAdmin')
-                        : t('platform.enableAdmin')}
-                    </button>
+                    {!a.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateAdministrator(a.id, {
+                            status: a.status === 'active' ? 'disabled' : 'active',
+                          })
+                        }
+                        className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
+                      >
+                        {a.status === 'active'
+                          ? t('platform.disableAdmin')
+                          : t('platform.enableAdmin')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

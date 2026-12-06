@@ -4,6 +4,7 @@ export interface AdminUser {
   email: string;
   roleCode: string;
   roleName: string;
+  isOwner?: boolean;
   permissions: string[];
   twoFactorEnabled: boolean;
 }
@@ -121,6 +122,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
       { id: 'funds-transactions', label: 'Transaction History', permission: 'finance.reports.read' },
       { id: 'funds-reconciliation', label: 'Financial Reconciliation', permission: 'finance.reconciliation.read' },
       { id: 'funds-fees', label: 'Trading Fees', permission: 'finance.fees.read' },
+      { id: 'funds-reports', label: 'Financial Reports', permission: 'finance.reports.read' },
     ],
   },
   {
