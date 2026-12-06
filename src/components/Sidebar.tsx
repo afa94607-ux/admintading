@@ -16,10 +16,11 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { SIDEBAR_SECTIONS } from '../types/admin';
+import { hasPermission, SIDEBAR_SECTIONS } from '../types/admin';
 import { useI18n } from '../i18n/I18nContext';
 
 interface SidebarProps {
+  permissions: string[];
   activePage: string;
   collapsed: boolean;
   onSelect: (id: string, label: string, section: string) => void;
@@ -41,27 +42,38 @@ const SECTION_ICONS: Record<string, React.ReactNode> = {
   support: <Headphones className="w-4 h-4 shrink-0" />,
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({ activePage, collapsed, onSelect }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  permissions,
+  activePage,
+  collapsed,
+  onSelect,
+}) => {
   const { t } = useI18n();
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     dashboard: true,
     users: true,
     products: true,
-    contracts: false,
-    smart: false,
-    risk: false,
-    loans: false,
-    funds: false,
-    announcements: false,
+    contracts: true,
+    smart: true,
+    risk: true,
+    loans: true,
+    funds: true,
+    announcements: true,
     settings: false,
     system: false,
     monitoring: false,
-    support: false,
+    support: true,
   });
 
   const toggleSection = (id: string) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  // Strictly filter sections and items by the authenticated administrator's permissions
+  const authorizedSections = SIDEBAR_SECTIONS.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((item) => hasPermission(permissions, item.permission)),
+  })).filter((sec) => sec.items.length > 0);
 
   return (
     <aside
@@ -82,7 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, collapsed, onSelec
       </div>
 
       <nav className="flex-1 py-2 space-y-0.5">
-        {SIDEBAR_SECTIONS.map((sec) => {
+        {authorizedSections.map((sec) => {
           const isOpen = openSections[sec.id];
           const secLabel = t(`nav.sec_${sec.id}`);
           return (

@@ -2,8 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useI18n } from '../i18n/I18nContext';
+import { hasPermission } from '../types/admin';
 
-export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
+export const OperationsPages: React.FC<{ subPage: string; permissions: string[] }> = ({
+  subPage,
+  permissions,
+}) => {
+  const canManageRisk = hasPermission(permissions, 'risk.settings.manage');
   const { t, formatDateTime } = useI18n();
   const [riskControls, setRiskControls] = useState<any[]>([]);
   const [deposits, setDeposits] = useState<any[]>([]);
@@ -30,14 +35,17 @@ export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
         const res = await adminApi<{ riskControls: any[] }>('/api/admin/risk-controls');
         setRiskControls(res.riskControls || []);
       } else if (subPage.startsWith('funds-')) {
-        const [d, w, l] = await Promise.all([
-          adminApi<{ deposits: any[] }>('/api/admin/deposits'),
-          adminApi<{ withdrawals: any[] }>('/api/admin/withdrawals'),
-          adminApi<{ ledgerEntries: any[] }>('/api/admin/ledger'),
-        ]);
-        setDeposits(d.deposits || []);
-        setWithdrawals(w.withdrawals || []);
-        setLedger(l.ledgerEntries || []);
+        const calls: Promise<any>[] = [];
+        if (hasPermission(permissions, ['finance.deposits.read', 'finance.reports.read'])) {
+          calls.push(adminApi<{ deposits: any[] }>('/api/admin/deposits').then((d) => setDeposits(d.deposits || [])));
+        }
+        if (hasPermission(permissions, ['finance.withdrawals.read', 'finance.reports.read'])) {
+          calls.push(adminApi<{ withdrawals: any[] }>('/api/admin/withdrawals').then((w) => setWithdrawals(w.withdrawals || [])));
+        }
+        if (hasPermission(permissions, ['finance.ledger.read', 'finance.reconciliation.read', 'finance.reports.read'])) {
+          calls.push(adminApi<{ ledgerEntries: any[] }>('/api/admin/ledger').then((l) => setLedger(l.ledgerEntries || [])));
+        }
+        await Promise.all(calls);
       } else if (subPage.startsWith('loans-')) {
         const res = await adminApi('/api/admin/loans');
         setLoansData(res);
@@ -89,7 +97,8 @@ export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
   if (subPage.startsWith('risk-')) {
     return (
       <div className="space-y-4">
-        <div className="bg-white p-4 rounded border border-slate-200">
+        {canManageRisk && (
+          <div className="bg-white p-4 rounded border border-slate-200">
           <h2 className="text-base font-semibold text-slate-800 mb-3">
             {t('operations.createRiskTitle')}
           </h2>
@@ -143,6 +152,7 @@ export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
             </button>
           </form>
         </div>
+        )}
 
         <div className="bg-white rounded border border-slate-200 overflow-x-auto">
           <table className="w-full text-xs text-left">
@@ -154,13 +164,13 @@ export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
                 <th className="p-2.5">{t('operations.threshold')}</th>
                 <th className="p-2.5">{t('common.reason')}</th>
                 <th className="p-2.5">{t('common.status')}</th>
-                <th className="p-2.5">{t('operations.action')}</th>
+                {canManageRisk && <th className="p-2.5">{t('operations.action')}</th>}
               </tr>
             </thead>
             <tbody>
               {riskControls.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-slate-400">
+                  <td colSpan={canManageRisk ? 7 : 6} className="p-6 text-center text-slate-400">
                     {t('operations.emptyRisk')}
                   </td>
                 </tr>
@@ -183,17 +193,19 @@ export const OperationsPages: React.FC<{ subPage: string }> = ({ subPage }) => {
                         {rc.status === 'active' ? t('common.active') : t('common.inactive')}
                       </span>
                     </td>
-                    <td className="p-2.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleRisk(rc)}
-                        className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
-                      >
-                        {rc.status === 'active'
-                          ? t('operations.deactivate')
-                          : t('operations.activate')}
-                      </button>
-                    </td>
+                    {canManageRisk && (
+                      <td className="p-2.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleRisk(rc)}
+                          className="px-2 py-1 border border-slate-300 rounded hover:bg-slate-50"
+                        >
+                          {rc.status === 'active'
+                            ? t('operations.deactivate')
+                            : t('operations.activate')}
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

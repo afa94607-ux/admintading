@@ -2,13 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { Eye, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useI18n } from '../i18n/I18nContext';
+import { hasPermission } from '../types/admin';
 
 interface UsersPageProps {
   subPage: string;
   globalSearch: string;
+  permissions: string[];
 }
 
-export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch }) => {
+export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch, permissions }) => {
+  const canManageSecurity = hasPermission(permissions, 'users.security.manage');
+  const canUpdateUser = hasPermission(permissions, ['users.update', 'compliance.verifications.review']);
   const { t, formatDate } = useI18n();
   const [users, setUsers] = useState<any[]>([]);
   const [levels, setLevels] = useState<any[]>([]);
@@ -174,7 +178,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch }) =
                     >
                       <Eye className="w-3 h-3" /> {t('common.view')}
                     </button>
-                    {u.status === 'active' ? (
+                    {canManageSecurity && (u.status === 'active' ? (
                       <button
                         type="button"
                         onClick={() =>
@@ -197,7 +201,7 @@ export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch }) =
                       >
                         <ShieldCheck className="w-3 h-3" /> {t('users.restore')}
                       </button>
-                    )}
+                    ))}
                   </td>
                 </tr>
               ))
@@ -247,22 +251,24 @@ export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch }) =
             </div>
             <div className="p-3 bg-[#F5F7FA] rounded space-y-2">
               <div className="font-semibold">{t('users.adminNotes')}</div>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  placeholder={t('users.addRemark')}
-                  className="flex-1 px-2 py-1 border border-slate-300 rounded bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => addNote(selected.user.id)}
-                  className="px-2.5 py-1 bg-[#1890FF] text-white rounded"
-                >
-                  {t('common.save')}
-                </button>
-              </div>
+              {canUpdateUser && (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    placeholder={t('users.addRemark')}
+                    className="flex-1 px-2 py-1 border border-slate-300 rounded bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addNote(selected.user.id)}
+                    className="px-2.5 py-1 bg-[#1890FF] text-white rounded"
+                  >
+                    {t('common.save')}
+                  </button>
+                </div>
+              )}
               {selected.notes?.map((n: any) => (
                 <div key={n.id} className="text-[11px] text-slate-600 border-t border-slate-200 pt-1">
                   {n.note}

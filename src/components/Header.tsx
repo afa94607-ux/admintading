@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bell, LogOut, Menu, Search, User, X } from 'lucide-react';
 import type { AdminUser, NavItem } from '../types/admin';
+import { hasPermission } from '../types/admin';
 import { useI18n } from '../i18n/I18nContext';
 import { LanguageSelector } from './LanguageSelector';
 
@@ -61,14 +62,16 @@ export const Header: React.FC<HeaderProps> = ({
             />
           </div>
           <LanguageSelector variant="light" />
-          <button
-            type="button"
-            onClick={() => onSelectTab('ann-notifications')}
-            className="p-1.5 rounded hover:bg-slate-100 text-slate-600"
-            title={t('header.notifications')}
-          >
-            <Bell className="w-4 h-4" />
-          </button>
+          {hasPermission(admin.permissions, 'announcements.read') && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('ann-notifications')}
+              className="p-1.5 rounded hover:bg-slate-100 text-slate-600"
+              title={t('header.notifications')}
+            >
+              <Bell className="w-4 h-4" />
+            </button>
+          )}
           <div className="relative">
             <button
               type="button"

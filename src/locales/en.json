@@ -297,5 +297,16 @@
     "uptime": "Uptime",
     "supportTitle": "Customer Support & FAQs",
     "supportSummary": "Open tickets: {tickets} | Published FAQs: {faqs}"
+  },
+  "rbac": {
+    "accessDeniedTitle": "Access Denied",
+    "accessDeniedBody": "Your administrator role does not have permission to view this section.",
+    "returnDashboard": "Return to Authorized Overview",
+    "dashFinancial": "Financial Overview",
+    "dashUser": "User Overview",
+    "dashRisk": "Risk Overview",
+    "dashCompliance": "Compliance Overview",
+    "dashSupport": "Support Overview",
+    "dashAudit": "Audit Overview"
   }
 }

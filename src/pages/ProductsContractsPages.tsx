@@ -2,12 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useI18n } from '../i18n/I18nContext';
+import { hasPermission } from '../types/admin';
 
 interface Props {
   subPage: string;
+  permissions: string[];
 }
 
-export const ProductsContractsPages: React.FC<Props> = ({ subPage }) => {
+export const ProductsContractsPages: React.FC<Props> = ({ subPage, permissions }) => {
+  const canEditProducts = hasPermission(permissions, 'products.update');
   const { t } = useI18n();
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -23,19 +26,26 @@ export const ProductsContractsPages: React.FC<Props> = ({ subPage }) => {
     setLoading(true);
     setError('');
     try {
-      const [pRes, cRes, oRes, posRes, sRes] = await Promise.all([
-        adminApi<{ products: any[]; categories: any[] }>('/api/admin/products'),
-        adminApi<{ contracts: any[] }>('/api/admin/contracts'),
-        adminApi<{ orders: any[] }>('/api/admin/orders'),
-        adminApi<{ positions: any[] }>('/api/admin/positions'),
-        adminApi<{ settlements: any[] }>('/api/admin/settlements'),
-      ]);
-      setProducts(pRes.products || []);
-      setCategories(pRes.categories || []);
-      setContracts(cRes.contracts || []);
-      setOrders(oRes.orders || []);
-      setPositions(posRes.positions || []);
-      setSettlements(sRes.settlements || []);
+      const calls: Promise<any>[] = [];
+      if (hasPermission(permissions, 'products.read')) {
+        calls.push(adminApi<{ products: any[]; categories: any[] }>('/api/admin/products').then((r) => {
+          setProducts(r.products || []);
+          setCategories(r.categories || []);
+        }));
+      }
+      if (hasPermission(permissions, 'contracts.read')) {
+        calls.push(adminApi<{ contracts: any[] }>('/api/admin/contracts').then((r) => setContracts(r.contracts || [])));
+      }
+      if (hasPermission(permissions, 'orders.read')) {
+        calls.push(adminApi<{ orders: any[] }>('/api/admin/orders').then((r) => setOrders(r.orders || [])));
+      }
+      if (hasPermission(permissions, 'positions.read')) {
+        calls.push(adminApi<{ positions: any[] }>('/api/admin/positions').then((r) => setPositions(r.positions || [])));
+      }
+      if (hasPermission(permissions, 'settlements.read')) {
+        calls.push(adminApi<{ settlements: any[] }>('/api/admin/settlements').then((r) => setSettlements(r.settlements || [])));
+      }
+      await Promise.all(calls);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -143,7 +153,7 @@ export const ProductsContractsPages: React.FC<Props> = ({ subPage }) => {
                 <th className="p-2.5">{t('products.feeRate')}</th>
                 <th className="p-2.5">{t('products.homepage')}</th>
                 <th className="p-2.5">{t('products.trading')}</th>
-                <th className="p-2.5">{t('common.save')}</th>
+                {canEditProducts && <th className="p-2.5">{t('common.save')}</th>}
               </tr>
             </thead>
             <tbody>
@@ -151,6 +161,7 @@ export const ProductsContractsPages: React.FC<Props> = ({ subPage }) => {
                 <ProductRow
                   key={p.id}
                   p={p}
+                  canEdit={canEditProducts}
                   onToggle={toggleProduct}
                   onSave={saveProductFee}
                 />
@@ -309,9 +320,10 @@ export const ProductsContractsPages: React.FC<Props> = ({ subPage }) => {
 
 const ProductRow: React.FC<{
   p: any;
+  canEdit: boolean;
   onToggle: (p: any, field: 'tradingEnabled' | 'homepageVisible') => void;
   onSave: (p: any, feeRate: string, minOrderAmount: string) => void;
-}> = ({ p, onToggle, onSave }) => {
+}> = ({ p, canEdit, onToggle, onSave }) => {
   const { t } = useI18n();
   const [feeRate, setFeeRate] = useState(String(p.feeRate));
   const [minOrder, setMinOrder] = useState(String(p.minOrderAmount));
@@ -340,8 +352,9 @@ const ProductRow: React.FC<{
       <td className="p-2.5">
         <button
           type="button"
+          disabled={!canEdit}
           onClick={() => onToggle(p, 'homepageVisible')}
-          className={`px-2 py-0.5 rounded text-[11px] ${
+          className={`px-2 py-0.5 rounded text-[11px] disabled:opacity-60 ${
             p.homepageVisible ? 'bg-emerald-50 text-[#13C66B]' : 'bg-slate-100 text-slate-500'
           }`}
         >
@@ -351,23 +364,26 @@ const ProductRow: React.FC<{
       <td className="p-2.5">
         <button
           type="button"
+          disabled={!canEdit}
           onClick={() => onToggle(p, 'tradingEnabled')}
-          className={`px-2 py-0.5 rounded text-[11px] ${
+          className={`px-2 py-0.5 rounded text-[11px] disabled:opacity-60 ${
             p.tradingEnabled ? 'bg-emerald-50 text-[#13C66B]' : 'bg-red-50 text-[#FF4D4F]'
           }`}
         >
           {p.tradingEnabled ? t('common.enabled') : t('common.halted')}
         </button>
       </td>
-      <td className="p-2.5">
-        <button
-          type="button"
-          onClick={() => onSave(p, feeRate, minOrder)}
-          className="px-2.5 py-1 bg-[#1890FF] text-white rounded inline-flex items-center gap-1"
-        >
-          <Save className="w-3 h-3" /> {t('common.save')}
-        </button>
-      </td>
+      {canEdit && (
+        <td className="p-2.5">
+          <button
+            type="button"
+            onClick={() => onSave(p, feeRate, minOrder)}
+            className="px-2.5 py-1 bg-[#1890FF] text-white rounded inline-flex items-center gap-1"
+          >
+            <Save className="w-3 h-3" /> {t('common.save')}
+          </button>
+        </td>
+      )}
     </tr>
   );
 };

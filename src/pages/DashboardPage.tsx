@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useI18n } from '../i18n/I18nContext';
+import type { AdminUser } from '../types/admin';
 
-export const DashboardPage: React.FC = () => {
+export const DashboardPage: React.FC<{ admin: AdminUser }> = ({ admin }) => {
   const { t, formatDateTime } = useI18n();
   const [data, setData] = useState<any>(null);
   const [timezone, setTimezone] = useState('UTC');
@@ -27,33 +28,111 @@ export const DashboardPage: React.FC = () => {
     load();
   }, [timezone]);
 
-  const cards = data
-    ? [
-        { label: t('dashboard.totalRegisteredUsers'), value: data.totalRegisteredUsers },
-        { label: t('dashboard.activeUsers'), value: data.activeUsers },
-        { label: t('dashboard.totalVerifiedDeposits'), value: `${data.totalVerifiedDeposits} USDT` },
-        { label: t('dashboard.totalCompletedWithdrawals'), value: `${data.totalCompletedWithdrawals} USDT` },
-        { label: t('dashboard.todayVerifiedDeposits'), value: `${data.todayVerifiedDeposits} USDT` },
-        { label: t('dashboard.todayCompletedWithdrawals'), value: `${data.todayCompletedWithdrawals} USDT` },
-        { label: t('dashboard.totalTradingVolume'), value: `${data.totalTradingVolume} USDT` },
-        { label: t('dashboard.totalOpenPositions'), value: data.totalOpenPositions },
-        { label: t('dashboard.totalCompletedPositions'), value: data.totalCompletedPositions },
-        { label: t('dashboard.totalCollectedTradingFees'), value: `${data.totalCollectedTradingFees} USDT` },
-        { label: t('dashboard.realizedPnl'), value: `${data.realizedPnl} USDT` },
-        { label: t('dashboard.unrealizedPnl'), value: `${data.unrealizedPnl} USDT` },
-        { label: t('dashboard.outstandingLoanPrincipal'), value: `${data.outstandingLoanPrincipal} USDT` },
-        { label: t('dashboard.pendingFinancialReviews'), value: data.pendingFinancialReviews },
-        { label: t('dashboard.pendingIdentityVerification'), value: data.pendingIdentityVerification },
-        { label: t('dashboard.platformExposure'), value: `${data.platformExposure} USDT` },
-      ]
-    : [];
+  const role = admin.roleCode;
+
+  const getRoleTitle = () => {
+    switch (role) {
+      case 'financial_manager':
+        return t('rbac.dashFinancial');
+      case 'user_manager':
+        return t('rbac.dashUser');
+      case 'risk_manager':
+        return t('rbac.dashRisk');
+      case 'compliance_reviewer':
+        return t('rbac.dashCompliance');
+      case 'customer_support':
+        return t('rbac.dashSupport');
+      case 'read_only_auditor':
+        return t('rbac.dashAudit');
+      default:
+        return t('dashboard.title');
+    }
+  };
+
+  const getRoleCards = () => {
+    if (!data) return [];
+    const allCards = {
+      totalRegisteredUsers: { label: t('dashboard.totalRegisteredUsers'), value: data.totalRegisteredUsers },
+      activeUsers: { label: t('dashboard.activeUsers'), value: data.activeUsers },
+      totalVerifiedDeposits: { label: t('dashboard.totalVerifiedDeposits'), value: `${data.totalVerifiedDeposits} USDT` },
+      totalCompletedWithdrawals: { label: t('dashboard.totalCompletedWithdrawals'), value: `${data.totalCompletedWithdrawals} USDT` },
+      todayVerifiedDeposits: { label: t('dashboard.todayVerifiedDeposits'), value: `${data.todayVerifiedDeposits} USDT` },
+      todayCompletedWithdrawals: { label: t('dashboard.todayCompletedWithdrawals'), value: `${data.todayCompletedWithdrawals} USDT` },
+      totalTradingVolume: { label: t('dashboard.totalTradingVolume'), value: `${data.totalTradingVolume} USDT` },
+      totalOpenPositions: { label: t('dashboard.totalOpenPositions'), value: data.totalOpenPositions },
+      totalCompletedPositions: { label: t('dashboard.totalCompletedPositions'), value: data.totalCompletedPositions },
+      totalCollectedTradingFees: { label: t('dashboard.totalCollectedTradingFees'), value: `${data.totalCollectedTradingFees} USDT` },
+      realizedPnl: { label: t('dashboard.realizedPnl'), value: `${data.realizedPnl} USDT` },
+      unrealizedPnl: { label: t('dashboard.unrealizedPnl'), value: `${data.unrealizedPnl} USDT` },
+      outstandingLoanPrincipal: { label: t('dashboard.outstandingLoanPrincipal'), value: `${data.outstandingLoanPrincipal} USDT` },
+      pendingFinancialReviews: { label: t('dashboard.pendingFinancialReviews'), value: data.pendingFinancialReviews },
+      pendingIdentityVerification: { label: t('dashboard.pendingIdentityVerification'), value: data.pendingIdentityVerification },
+      platformExposure: { label: t('dashboard.platformExposure'), value: `${data.platformExposure} USDT` },
+    };
+
+    switch (role) {
+      case 'financial_manager':
+        return [
+          allCards.totalVerifiedDeposits,
+          allCards.totalCompletedWithdrawals,
+          allCards.todayVerifiedDeposits,
+          allCards.todayCompletedWithdrawals,
+          allCards.totalCollectedTradingFees,
+          allCards.outstandingLoanPrincipal,
+          allCards.pendingFinancialReviews,
+          allCards.realizedPnl,
+        ];
+      case 'user_manager':
+        return [allCards.totalRegisteredUsers, allCards.activeUsers];
+      case 'risk_manager':
+        return [
+          allCards.platformExposure,
+          allCards.totalOpenPositions,
+          allCards.totalCompletedPositions,
+          allCards.totalTradingVolume,
+          allCards.realizedPnl,
+          allCards.unrealizedPnl,
+        ];
+      case 'compliance_reviewer':
+        return [
+          allCards.pendingIdentityVerification,
+          allCards.pendingFinancialReviews,
+          allCards.totalRegisteredUsers,
+        ];
+      case 'customer_support':
+        return [allCards.totalRegisteredUsers, allCards.activeUsers];
+      case 'read_only_auditor':
+        return [
+          allCards.totalVerifiedDeposits,
+          allCards.totalCompletedWithdrawals,
+          allCards.totalTradingVolume,
+          allCards.totalCollectedTradingFees,
+          allCards.totalOpenPositions,
+          allCards.totalCompletedPositions,
+          allCards.realizedPnl,
+        ];
+      case 'platform_manager':
+        return [
+          allCards.totalTradingVolume,
+          allCards.totalOpenPositions,
+          allCards.totalCompletedPositions,
+          allCards.totalCollectedTradingFees,
+        ];
+      default:
+        return Object.values(allCards);
+    }
+  };
+
+  const cards = getRoleCards();
 
   return (
     <div className="space-y-4">
       <div className="bg-white p-4 rounded border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-800">{t('dashboard.title')}</h2>
-          <p className="text-xs text-slate-500">{t('dashboard.subtitle')}</p>
+          <h2 className="text-base font-semibold text-slate-800">{getRoleTitle()}</h2>
+          <p className="text-xs text-slate-500">
+            {admin.roleName} — {t('dashboard.subtitle')}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <select
@@ -103,12 +182,14 @@ export const DashboardPage: React.FC = () => {
                   : t('dashboard.disconnected')}
               </div>
             </div>
-            <div className="bg-white p-4 rounded border border-slate-200">
-              <div className="text-xs text-slate-500">{t('dashboard.openSupportTickets')}</div>
-              <div className="mt-1 text-lg font-semibold text-slate-800">
-                {data.openSupportTickets}
+            {(role === 'super_admin' || role === 'customer_support') && (
+              <div className="bg-white p-4 rounded border border-slate-200">
+                <div className="text-xs text-slate-500">{t('dashboard.openSupportTickets')}</div>
+                <div className="mt-1 text-lg font-semibold text-slate-800">
+                  {data.openSupportTickets}
+                </div>
               </div>
-            </div>
+            )}
             <div className="bg-white p-4 rounded border border-slate-200">
               <div className="text-xs text-slate-500">{t('dashboard.lastSynced')}</div>
               <div className="mt-1 text-xs font-medium text-slate-700">

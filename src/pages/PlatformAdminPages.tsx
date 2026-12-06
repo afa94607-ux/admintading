@@ -2,8 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useI18n } from '../i18n/I18nContext';
+import { hasPermission } from '../types/admin';
 
-export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) => {
+export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string[] }> = ({
+  subPage,
+  permissions,
+}) => {
+  const canWriteAnn = hasPermission(permissions, 'announcements.write');
   const { t, formatDateTime } = useI18n();
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [settings, setSettings] = useState<any[]>([]);
@@ -33,18 +38,17 @@ export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) =
         const res = await adminApi<{ settings: any[] }>('/api/admin/settings');
         setSettings(res.settings || []);
       } else if (subPage.startsWith('sys-')) {
-        const [rRes, aLogs] = await Promise.all([
-          adminApi<{ roles: any[] }>('/api/admin/roles'),
-          adminApi<{ auditLogs: any[] }>('/api/admin/audit-logs'),
-        ]);
-        setRoles(rRes.roles || []);
-        setAuditLogs(aLogs.auditLogs || []);
-        if (subPage === 'sys-admins') {
-          const admRes = await adminApi<{ administrators: any[] }>('/api/admin/administrators').catch(
-            () => ({ administrators: [] })
-          );
-          setAdmins(admRes.administrators || []);
+        const calls: Promise<any>[] = [];
+        if (hasPermission(permissions, 'audit.read')) {
+          calls.push(adminApi<{ auditLogs: any[] }>('/api/admin/audit-logs').then((r) => setAuditLogs(r.auditLogs || [])));
         }
+        if (hasPermission(permissions, '*')) {
+          calls.push(adminApi<{ roles: any[] }>('/api/admin/roles').then((r) => setRoles(r.roles || [])));
+          if (subPage === 'sys-admins') {
+            calls.push(adminApi<{ administrators: any[] }>('/api/admin/administrators').then((r) => setAdmins(r.administrators || [])));
+          }
+        }
+        await Promise.all(calls);
       } else if (subPage.startsWith('mon-')) {
         const res = await adminApi('/api/admin/monitoring');
         setMonitoring(res);
@@ -114,37 +118,39 @@ export const PlatformAdminPages: React.FC<{ subPage: string }> = ({ subPage }) =
   if (subPage.startsWith('ann-')) {
     return (
       <div className="space-y-4">
-        <div className="bg-white p-4 rounded border border-slate-200">
-          <h2 className="text-base font-semibold text-slate-800 mb-3">
-            {t('platform.publishTitle')}
-          </h2>
-          {msg && (
-            <div className="mb-3 p-2.5 bg-emerald-50 text-[#13C66B] text-xs rounded">{msg}</div>
-          )}
-          <form onSubmit={publishAnnouncement} className="space-y-2.5 text-xs">
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t('platform.annTitlePlaceholder')}
-              className="w-full px-3 py-2 border border-slate-300 rounded"
-            />
-            <textarea
-              required
-              rows={3}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={t('platform.annContentPlaceholder')}
-              className="w-full px-3 py-2 border border-slate-300 rounded"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 bg-[#1890FF] text-white rounded font-medium inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" /> {t('platform.publish')}
-            </button>
-          </form>
-        </div>
+        {canWriteAnn && (
+          <div className="bg-white p-4 rounded border border-slate-200">
+            <h2 className="text-base font-semibold text-slate-800 mb-3">
+              {t('platform.publishTitle')}
+            </h2>
+            {msg && (
+              <div className="mb-3 p-2.5 bg-emerald-50 text-[#13C66B] text-xs rounded">{msg}</div>
+            )}
+            <form onSubmit={publishAnnouncement} className="space-y-2.5 text-xs">
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={t('platform.annTitlePlaceholder')}
+                className="w-full px-3 py-2 border border-slate-300 rounded"
+              />
+              <textarea
+                required
+                rows={3}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={t('platform.annContentPlaceholder')}
+                className="w-full px-3 py-2 border border-slate-300 rounded"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 bg-[#1890FF] text-white rounded font-medium inline-flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> {t('platform.publish')}
+              </button>
+            </form>
+          </div>
+        )}
         <div className="bg-white rounded border border-slate-200 overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-[#F5F7FA] text-slate-600 border-b border-slate-200">

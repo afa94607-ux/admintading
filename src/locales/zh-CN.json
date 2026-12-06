@@ -297,5 +297,16 @@
     "uptime": "运行时长",
     "supportTitle": "客户支持与常见问题",
     "supportSummary": "工单数：{tickets} | 已发布 FAQ：{faqs}"
+  },
+  "rbac": {
+    "accessDeniedTitle": "无权访问",
+    "accessDeniedBody": "您当前的管理员角色没有权限访问此功能模块。",
+    "returnDashboard": "返回授权概览",
+    "dashFinancial": "财务概览",
+    "dashUser": "用户概览",
+    "dashRisk": "风控概览",
+    "dashCompliance": "合规概览",
+    "dashSupport": "客服概览",
+    "dashAudit": "审计概览"
   }
 }
