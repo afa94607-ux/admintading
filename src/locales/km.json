@@ -282,6 +282,7 @@
     "createAdminTitle": "បង្កើតអ្នកគ្រប់គ្រង",
     "adminCreated": "បានបង្កើតគណនីអ្នកគ្រប់គ្រង។",
     "createAdminBtn": "បង្កើតអ្នកគ្រប់គ្រង",
+    "emailOptional": "អ៊ីមែល (ជម្រើស)",
     "protectedOwner": "ម្ចាស់ដែលត្រូវបានការពារ",
     "adminUpdated": "បានកែប្រែគណនីអ្នកគ្រប់គ្រង។",
     "resetPasswordBtn": "កំណត់ពាក្យសម្ងាត់ឡើងវិញ",

@@ -1,7 +1,7 @@
 export interface AdminUser {
   id: number;
   username: string;
-  email: string;
+  email: string | null;
   roleCode: string;
   roleName: string;
   isOwner?: boolean;

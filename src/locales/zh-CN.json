@@ -282,6 +282,7 @@
     "createAdminTitle": "创建管理员",
     "adminCreated": "管理员账户创建成功。",
     "createAdminBtn": "创建管理员",
+    "emailOptional": "邮箱（选填）",
     "protectedOwner": "受保护的所有者",
     "adminUpdated": "管理员账户已更新。",
     "resetPasswordBtn": "重置密码",

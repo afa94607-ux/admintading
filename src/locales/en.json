@@ -282,6 +282,7 @@
     "createAdminTitle": "Create Administrator",
     "adminCreated": "Administrator account created.",
     "createAdminBtn": "Create Admin",
+    "emailOptional": "Email (Optional)",
     "protectedOwner": "Protected Owner",
     "adminUpdated": "Administrator account updated.",
     "resetPasswordBtn": "Reset Password",

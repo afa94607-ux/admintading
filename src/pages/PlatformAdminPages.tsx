@@ -23,7 +23,9 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
     username: '',
     email: '',
     password: '',
+    confirmPassword: '',
     roleCode: 'read_only_auditor',
+    status: 'active' as 'active' | 'disabled',
   });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -90,9 +92,21 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
   const createAdministrator = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg('');
+    setError('');
+    if (newAdmin.password !== newAdmin.confirmPassword) {
+      setError(t('auth.passwordMismatch'));
+      return;
+    }
     try {
       await adminApi('/api/admin/administrators', { method: 'POST', body: newAdmin });
-      setNewAdmin({ username: '', email: '', password: '', roleCode: 'read_only_auditor' });
+      setNewAdmin({
+        username: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+        roleCode: 'read_only_auditor',
+        status: 'active',
+      });
       setMsg(t('platform.adminCreated'));
       await load();
     } catch (err: any) {
@@ -240,7 +254,7 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
           )}
           <form
             onSubmit={createAdministrator}
-            className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs"
+            className="grid grid-cols-1 md:grid-cols-6 gap-2 text-xs"
           >
             <input
               required
@@ -250,11 +264,10 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
               className="px-2.5 py-2 border border-slate-300 rounded"
             />
             <input
-              required
               type="email"
               value={newAdmin.email}
               onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
-              placeholder={t('auth.email')}
+              placeholder={t('platform.emailOptional')}
               className="px-2.5 py-2 border border-slate-300 rounded"
             />
             <input
@@ -266,17 +279,38 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
               placeholder={t('auth.passwordMin')}
               className="px-2.5 py-2 border border-slate-300 rounded"
             />
-            <select
-              value={newAdmin.roleCode}
-              onChange={(e) => setNewAdmin({ ...newAdmin, roleCode: e.target.value })}
-              className="px-2.5 py-2 border border-slate-300 rounded bg-white"
-            >
-              {roles.map((r) => (
-                <option key={r.roleCode} value={r.roleCode}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <input
+              required
+              type="password"
+              minLength={10}
+              value={newAdmin.confirmPassword}
+              onChange={(e) => setNewAdmin({ ...newAdmin, confirmPassword: e.target.value })}
+              placeholder={t('auth.confirmPassword')}
+              className="px-2.5 py-2 border border-slate-300 rounded"
+            />
+            <div className="flex gap-1.5">
+              <select
+                value={newAdmin.roleCode}
+                onChange={(e) => setNewAdmin({ ...newAdmin, roleCode: e.target.value })}
+                className="flex-1 px-2 py-2 border border-slate-300 rounded bg-white"
+              >
+                {roles.map((r) => (
+                  <option key={r.roleCode} value={r.roleCode}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newAdmin.status}
+                onChange={(e) =>
+                  setNewAdmin({ ...newAdmin, status: e.target.value as 'active' | 'disabled' })
+                }
+                className="px-2 py-2 border border-slate-300 rounded bg-white"
+              >
+                <option value="active">{t('common.active')}</option>
+                <option value="disabled">{t('common.disabled')}</option>
+              </select>
+            </div>
             <button type="submit" className="px-3 py-2 bg-[#1890FF] text-white rounded font-medium">
               {t('platform.createAdminBtn')}
             </button>
@@ -305,7 +339,7 @@ export const PlatformAdminPages: React.FC<{ subPage: string; permissions: string
                       </span>
                     )}
                   </td>
-                  <td className="p-2.5">{a.email}</td>
+                  <td className="p-2.5">{a.email || '—'}</td>
                   <td className="p-2.5">
                     {a.isOwner ? (
                       <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-medium">
