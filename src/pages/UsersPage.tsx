@@ -152,7 +152,13 @@ export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch, per
                 <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50">
                   <td className="p-2.5 font-mono">#{u.id}</td>
                   <td className="p-2.5 font-mono">{u.accountNumber}</td>
-                  <td className="p-2.5">{u.email}</td>
+                  <td className="p-2.5">
+                    <div>{u.email}</div>
+                    <div className="text-[10px] text-slate-400">
+                      {u.emailVerified ? 'Email verified' : 'Email unverified'}
+                      {u.phone ? ` · ${u.phone}` : ''}
+                    </div>
+                  </td>
                   <td className="p-2.5">{u.levelCode}</td>
                   <td className="p-2.5 capitalize">{u.kycStatus}</td>
                   <td className="p-2.5">
@@ -274,6 +280,70 @@ export const UsersPage: React.FC<UsersPageProps> = ({ subPage, globalSearch, per
                   {n.note}
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="p-3 bg-[#F5F7FA] rounded space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">KYC Identity Verification</span>
+                <span className="px-2 py-0.5 rounded bg-white border border-slate-200 capitalize font-medium">
+                  {selected.kycSubmission?.status || selected.user.kycStatus}
+                </span>
+              </div>
+              {selected.kycSubmission ? (
+                <div className="space-y-1 text-[11px] text-slate-600">
+                  <div>Legal Name: <strong>{selected.kycSubmission.fullName}</strong></div>
+                  <div>Country: <strong>{selected.kycSubmission.country}</strong> · DOB: {selected.kycSubmission.dateOfBirth || '-'}</div>
+                  <div>ID: {selected.kycSubmission.idType} ({selected.kycSubmission.idNumberMasked})</div>
+                  {selected.kycSubmission.reviewNote && (
+                    <div className="text-slate-500">Note: {selected.kycSubmission.reviewNote}</div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-400">No KYC submission recorded yet.</div>
+              )}
+              {canUpdateUser && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => updateUser(selected.user.id, { kycStatus: 'verified', reason: 'KYC approved by compliance reviewer' })}
+                    className="px-2.5 py-1 rounded bg-[#13C66B] text-white font-medium"
+                  >
+                    Approve KYC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateUser(selected.user.id, { kycStatus: 'additional_info_required', reason: 'Additional KYC information required' })}
+                    className="px-2.5 py-1 rounded bg-amber-500 text-white font-medium"
+                  >
+                    Request Info
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateUser(selected.user.id, { kycStatus: 'rejected', reason: 'KYC verification rejected' })}
+                    className="px-2.5 py-1 rounded bg-[#FF4D4F] text-white font-medium"
+                  >
+                    Reject KYC
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 bg-[#F5F7FA] rounded space-y-1.5">
+              <div className="font-semibold">Account Security Events ({selected.securityEvents?.length || 0})</div>
+              {(!selected.securityEvents || selected.securityEvents.length === 0) ? (
+                <div className="text-[11px] text-slate-400">No security events recorded.</div>
+              ) : (
+                <div className="max-h-36 overflow-y-auto space-y-1">
+                  {selected.securityEvents.slice(0, 10).map((ev: any) => (
+                    <div key={ev.id} className="flex items-center justify-between text-[11px] border-t border-slate-200/70 pt-1">
+                      <span className="font-medium capitalize">{String(ev.eventType).replace(/_/g, ' ')}</span>
+                      <span className="text-slate-500 font-mono">{ev.ipAddress} · {formatDate(ev.createdAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
