@@ -35,6 +35,8 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
   });
   const [khqrForm, setKhqrForm] = useState({
     merchantName: '',
+    bankName: '',
+    countryCode: 'KH',
     merchantAccountId: '',
     currency: 'USD' as 'USD' | 'KHR',
     qrImageData: '',
@@ -43,6 +45,9 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
     maxDeposit: '50000',
     status: 'inactive' as 'active' | 'inactive',
   });
+  const [savedKhqrSnapshot, setSavedKhqrSnapshot] = useState<typeof khqrForm | null>(null);
+  const [khqrFileName, setKhqrFileName] = useState('khqr.png');
+  const [savingKhqr, setSavingKhqr] = useState(false);
   const [usdtForm, setUsdtForm] = useState({
     receivingAddress: '',
     qrImageData: '',
@@ -90,16 +95,20 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
               setLocalBanks(pm.localBanks || []);
               setPaymentProviders(pm.providers || null);
               if (pm.khqr) {
-                setKhqrForm({
+                const loadedKhqr = {
                   merchantName: pm.khqr.merchantName || '',
+                  bankName: pm.khqr.bankName || '',
+                  countryCode: pm.khqr.countryCode || 'KH',
                   merchantAccountId: pm.khqr.merchantAccountId || '',
-                  currency: pm.khqr.currency === 'KHR' ? 'KHR' : 'USD',
+                  currency: (pm.khqr.currency === 'KHR' ? 'KHR' : 'USD') as 'USD' | 'KHR',
                   qrImageData: pm.khqr.qrImageData || '',
                   instructions: pm.khqr.instructions || '',
                   minDeposit: String(Number(pm.khqr.minDeposit || 10)),
                   maxDeposit: String(Number(pm.khqr.maxDeposit || 50000)),
-                  status: pm.khqr.status === 'active' ? 'active' : 'inactive',
-                });
+                  status: (pm.khqr.status === 'active' ? 'active' : 'inactive') as 'active' | 'inactive',
+                };
+                setKhqrForm(loadedKhqr);
+                setSavedKhqrSnapshot(loadedKhqr);
               }
               if (pm.usdtTrc20) {
                 setUsdtForm({
@@ -317,18 +326,18 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
       }
     };
 
-    const readQrFile = (file: File | null, onLoad: (dataUrl: string) => void) => {
+    const readQrFile = (file: File | null, onLoad: (dataUrl: string, fileName: string) => void) => {
       if (!file) return;
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-        setError('Please upload a PNG, JPEG, or WebP QR image.');
+        setError('Please upload a PNG, JPG, JPEG, or WebP QR image.');
         return;
       }
-      if (file.size > 2 * 1024 * 1024) {
-        setError('QR image must be under 2 MB.');
+      if (file.size > 5 * 1024 * 1024) {
+        setError('QR image must be under 5 MB.');
         return;
       }
       const reader = new FileReader();
-      reader.onload = () => onLoad(String(reader.result || ''));
+      reader.onload = () => onLoad(String(reader.result || ''), file.name);
       reader.readAsDataURL(file);
     };
 
@@ -403,19 +412,31 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
       e.preventDefault();
       setMsg('');
       setError('');
+      setSavingKhqr(true);
       try {
+        let finalQrUrl = khqrForm.qrImageData;
+        if (finalQrUrl.startsWith('data:image/')) {
+          const uploaded = await adminApi<{ imageUrl: string }>('/api/admin/qr-images', {
+            method: 'POST',
+            body: { dataUrl: finalQrUrl, fileName: khqrFileName },
+          });
+          finalQrUrl = uploaded.imageUrl;
+        }
         await adminApi('/api/admin/khqr', {
           method: 'PATCH',
           body: {
             ...khqrForm,
+            qrImageData: finalQrUrl,
             minDeposit: Number(khqrForm.minDeposit),
             maxDeposit: Number(khqrForm.maxDeposit),
           },
         });
-        setMsg('KHQR configuration saved.');
+        setMsg('KHQR image and configuration saved permanently.');
         await load();
       } catch (err: any) {
         setError(err.message);
+      } finally {
+        setSavingKhqr(false);
       }
     };
 
@@ -605,27 +626,109 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
         )}
 
         {fundTab === 'khqr' && (
-          <form onSubmit={saveKhqr} className="bg-white rounded border border-slate-200 p-4 space-y-3 text-xs">
-            <h3 className="text-sm font-semibold text-slate-800">KHQR Management (Genuine Uploaded QR Required)</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <input type="text" required value={khqrForm.merchantName} onChange={(e) => setKhqrForm({ ...khqrForm, merchantName: e.target.value })} placeholder="Merchant / Account Name" className="px-2.5 py-1.5 border border-slate-300 rounded" />
-              <input type="text" value={khqrForm.merchantAccountId} onChange={(e) => setKhqrForm({ ...khqrForm, merchantAccountId: e.target.value })} placeholder="Merchant / Bakong Account ID" className="px-2.5 py-1.5 border border-slate-300 rounded" />
-              <select value={khqrForm.currency} onChange={(e) => setKhqrForm({ ...khqrForm, currency: e.target.value as any })} className="px-2.5 py-1.5 border border-slate-300 rounded">
-                <option value="USD">USD</option>
-                <option value="KHR">KHR</option>
-              </select>
-              <input type="number" required value={khqrForm.minDeposit} onChange={(e) => setKhqrForm({ ...khqrForm, minDeposit: e.target.value })} placeholder="Min Deposit" className="px-2.5 py-1.5 border border-slate-300 rounded" />
-              <input type="number" required value={khqrForm.maxDeposit} onChange={(e) => setKhqrForm({ ...khqrForm, maxDeposit: e.target.value })} placeholder="Max Deposit" className="px-2.5 py-1.5 border border-slate-300 rounded" />
-              <select value={khqrForm.status} onChange={(e) => setKhqrForm({ ...khqrForm, status: e.target.value as any })} className="px-2.5 py-1.5 border border-slate-300 rounded">
-                <option value="inactive">Inactive</option>
-                <option value="active">Active</option>
-              </select>
+          <form onSubmit={saveKhqr} className="bg-white rounded border border-slate-200 p-4 space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-800">KHQR Management (Permanent Storage)</h3>
+                <p className="text-[11px] text-slate-500">Upload a genuine KHQR image (PNG, JPG, JPEG, WebP up to 5 MB). Original quality and aspect ratio are preserved.</p>
+              </div>
+              <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${khqrForm.status === 'active' ? 'bg-emerald-50 text-[#13C66B]' : 'bg-slate-100 text-slate-500'}`}>
+                {khqrForm.status === 'active' ? 'Active' : 'Inactive'}
+              </span>
             </div>
-            <textarea rows={2} value={khqrForm.instructions} onChange={(e) => setKhqrForm({ ...khqrForm, instructions: e.target.value })} placeholder="KHQR payment instructions (manual review unless dynamic provider is connected)" className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="text-slate-600">Upload Genuine KHQR Image: <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readQrFile(e.target.files?.[0] || null, (url) => setKhqrForm({ ...khqrForm, qrImageData: url }))} className="ml-1" /></label>
-              {khqrForm.qrImageData && <img src={khqrForm.qrImageData} alt="KHQR preview" className="w-20 h-20 object-contain border border-slate-200 rounded" />}
-              {canReviewFunds && <button type="submit" className="px-4 py-1.5 bg-[#1890FF] text-white rounded font-medium">Save KHQR Configuration</button>}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-slate-600 mb-1">Merchant / Account Name</label>
+                <input type="text" required value={khqrForm.merchantName} onChange={(e) => setKhqrForm({ ...khqrForm, merchantName: e.target.value })} placeholder="Merchant Name" className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Bank Name</label>
+                <input type="text" value={khqrForm.bankName} onChange={(e) => setKhqrForm({ ...khqrForm, bankName: e.target.value })} placeholder="e.g. ABA Bank / Bakong" className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Merchant / Bakong Account ID</label>
+                <input type="text" value={khqrForm.merchantAccountId} onChange={(e) => setKhqrForm({ ...khqrForm, merchantAccountId: e.target.value })} placeholder="Optional Account ID" className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Country</label>
+                <select value={khqrForm.countryCode} onChange={(e) => setKhqrForm({ ...khqrForm, countryCode: e.target.value })} className="w-full px-2.5 py-1.5 border border-slate-300 rounded">
+                  <option value="KH">Cambodia (KH)</option>
+                  <option value="GLOBAL">Global</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Currency</label>
+                <select value={khqrForm.currency} onChange={(e) => setKhqrForm({ ...khqrForm, currency: e.target.value as any })} className="w-full px-2.5 py-1.5 border border-slate-300 rounded">
+                  <option value="USD">USD</option>
+                  <option value="KHR">KHR</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Status</label>
+                <select value={khqrForm.status} onChange={(e) => setKhqrForm({ ...khqrForm, status: e.target.value as any })} className="w-full px-2.5 py-1.5 border border-slate-300 rounded">
+                  <option value="inactive">Inactive</option>
+                  <option value="active">Active</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Minimum Deposit</label>
+                <input type="number" required value={khqrForm.minDeposit} onChange={(e) => setKhqrForm({ ...khqrForm, minDeposit: e.target.value })} className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Maximum Deposit</label>
+                <input type="number" required value={khqrForm.maxDeposit} onChange={(e) => setKhqrForm({ ...khqrForm, maxDeposit: e.target.value })} className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-slate-600 mb-1">Payment Instructions</label>
+              <textarea rows={2} value={khqrForm.instructions} onChange={(e) => setKhqrForm({ ...khqrForm, instructions: e.target.value })} placeholder="KHQR payment instructions for players" className="w-full px-2.5 py-1.5 border border-slate-300 rounded" />
+            </div>
+            <div className="p-3 bg-[#F5F7FA] rounded border border-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="text-slate-700 font-medium">
+                  {khqrForm.qrImageData ? 'Replace KHQR Image:' : 'Upload Genuine KHQR Image:'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) =>
+                      readQrFile(e.target.files?.[0] || null, (url, name) => {
+                        setKhqrFileName(name);
+                        setKhqrForm({ ...khqrForm, qrImageData: url });
+                      })
+                    }
+                    className="ml-2"
+                  />
+                </label>
+              </div>
+              {khqrForm.qrImageData && (
+                <div className="bg-white p-4 rounded border border-slate-200 inline-block">
+                  <img
+                    src={khqrForm.qrImageData}
+                    alt="KHQR preview"
+                    className="max-w-[260px] max-h-[340px] w-auto h-auto object-contain"
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {canReviewFunds && (
+                <>
+                  <button type="submit" disabled={savingKhqr} className="px-4 py-1.5 bg-[#1890FF] text-white rounded font-medium disabled:opacity-50">
+                    {savingKhqr ? 'Saving...' : 'Save Changes'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (savedKhqrSnapshot) setKhqrForm(savedKhqrSnapshot);
+                      setMsg('');
+                      setError('');
+                    }}
+                    className="px-4 py-1.5 border border-slate-300 text-slate-700 rounded hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </>
+              )}
             </div>
           </form>
         )}
