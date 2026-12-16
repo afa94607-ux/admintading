@@ -19,6 +19,16 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
   const [paymentProviders, setPaymentProviders] = useState<any>(null);
   const [localBanks, setLocalBanks] = useState<any[]>([]);
   const [fundTab, setFundTab] = useState<'records' | 'methods' | 'banks' | 'khqr' | 'usdt'>('records');
+  const [depSearch, setDepSearch] = useState('');
+  const [depMethod, setDepMethod] = useState('');
+  const [depStatus, setDepStatus] = useState('');
+  const [depFrom, setDepFrom] = useState('');
+  const [depTo, setDepTo] = useState('');
+  const [selectedDeposit, setSelectedDeposit] = useState<any>(null);
+  const [verifyNote, setVerifyNote] = useState('');
+  const [approvedAmtInput, setApprovedAmtInput] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
   const [bankForm, setBankForm] = useState({
     id: 0,
     countryCode: 'KH',
@@ -80,7 +90,17 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
       } else if (subPage.startsWith('funds-')) {
         const calls: Promise<any>[] = [];
         if (hasPermission(permissions, ['finance.deposits.read', 'finance.reports.read'])) {
-          calls.push(adminApi<{ deposits: any[] }>('/api/admin/deposits').then((d) => setDeposits(d.deposits || [])));
+          const qs = new URLSearchParams();
+          if (depSearch.trim()) qs.set('search', depSearch.trim());
+          if (depMethod) qs.set('method', depMethod);
+          if (depStatus) qs.set('status', depStatus);
+          if (depFrom) qs.set('from', depFrom);
+          if (depTo) qs.set('to', depTo);
+          calls.push(
+            adminApi<{ deposits: any[] }>(`/api/admin/deposits${qs.toString() ? `?${qs.toString()}` : ''}`).then((d) =>
+              setDeposits(d.deposits || [])
+            )
+          );
         }
         if (hasPermission(permissions, ['finance.withdrawals.read', 'finance.reports.read'])) {
           calls.push(adminApi<{ withdrawals: any[] }>('/api/admin/withdrawals').then((w) => setWithdrawals(w.withdrawals || [])));
@@ -316,13 +336,52 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
       }
     };
 
-    const reviewDeposit = async (id: number, status: 'under_review' | 'approved' | 'rejected' | 'completed') => {
+    const verifyDeposit = async (id: number, noteText: string) => {
+      setActionBusy(true);
       try {
-        await adminApi(`/api/admin/deposits/${id}`, { method: 'PATCH', body: { status } });
-        setMsg(`Deposit #${id} marked ${status}.`);
+        const res = await adminApi<{ deposit: any }>(`/api/admin/deposits/${id}/verify`, {
+          method: 'POST',
+          body: { note: noteText },
+        });
+        setMsg(`Deposit #${id} verified and moved to Under Review.`);
+        setSelectedDeposit((prev: any) => (prev && prev.id === id ? { ...prev, ...res.deposit } : prev));
         await load();
       } catch (err: any) {
         setError(err.message);
+      } finally {
+        setActionBusy(false);
+      }
+    };
+
+    const reviewDeposit = async (
+      id: number,
+      status: 'under_review' | 'approved' | 'rejected' | 'completed',
+      reasonText = '',
+      approvedAmount?: number
+    ) => {
+      if (status === 'rejected' && reasonText.trim().length < 3) {
+        setError('Please enter a rejection reason (at least 3 characters).');
+        return;
+      }
+      setActionBusy(true);
+      try {
+        await adminApi(`/api/admin/deposits/${id}`, {
+          method: 'PATCH',
+          body: {
+            status,
+            reason: reasonText.trim() || undefined,
+            approvedAmount,
+          },
+        });
+        setMsg(`Deposit #${id} marked ${status.toUpperCase()}.`);
+        setSelectedDeposit(null);
+        setRejectReason('');
+        setVerifyNote('');
+        await load();
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setActionBusy(false);
       }
     };
 
@@ -771,18 +830,52 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
             <RefreshCw className="w-3.5 h-3.5" /> {t('common.refresh')}
           </button>
         </div>
+
+        {subPage === 'funds-deposits' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs bg-[#F5F7FA] p-2.5 rounded border border-slate-200">
+            <input
+              type="text"
+              value={depSearch}
+              onChange={(e) => setDepSearch(e.target.value)}
+              placeholder="Search user, account, ref..."
+              className="px-2.5 py-1.5 border border-slate-300 rounded bg-white lg:col-span-2"
+            />
+            <select value={depMethod} onChange={(e) => setDepMethod(e.target.value)} className="px-2 py-1.5 border border-slate-300 rounded bg-white">
+              <option value="">All Methods</option>
+              <option value="local_bank">Local Bank</option>
+              <option value="khqr">KHQR</option>
+              <option value="usdt_trc20">USDT TRC20</option>
+              <option value="practice_grant">Practice Credit</option>
+            </select>
+            <select value={depStatus} onChange={(e) => setDepStatus(e.target.value)} className="px-2 py-1.5 border border-slate-300 rounded bg-white">
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="under_review">Under Review</option>
+              <option value="completed">Completed</option>
+              <option value="rejected">Rejected</option>
+              <option value="completed_practice">Practice Completed</option>
+            </select>
+            <input type="date" value={depFrom} onChange={(e) => setDepFrom(e.target.value)} className="px-2 py-1.5 border border-slate-300 rounded bg-white" />
+            <div className="flex gap-1">
+              <input type="date" value={depTo} onChange={(e) => setDepTo(e.target.value)} className="flex-1 px-2 py-1.5 border border-slate-300 rounded bg-white" />
+              <button type="button" onClick={load} className="px-2.5 py-1.5 bg-[#1890FF] text-white rounded font-medium">Filter</button>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-[#F5F7FA] text-slate-600 border-b border-slate-200">
               <tr>
                 <th className="p-2.5">{t('operations.idCode')}</th>
                 <th className="p-2.5">{t('contracts.user')}</th>
-                <th className="p-2.5">{t('operations.currency')}</th>
                 <th className="p-2.5">{t('operations.amount')}</th>
                 <th className="p-2.5">{t('operations.typeMethod')}</th>
-                <th className="p-2.5">{t('operations.statusRef')}</th>
+                <th className="p-2.5">Reference / Receipt</th>
+                <th className="p-2.5">{t('common.status')}</th>
+                <th className="p-2.5">Reviewer</th>
                 <th className="p-2.5">{t('common.timestamp')}</th>
-                {canReviewFunds && (subPage === 'funds-deposits' || subPage === 'funds-withdrawals') && (
+                {(subPage === 'funds-deposits' || (canReviewFunds && subPage === 'funds-withdrawals')) && (
                   <th className="p-2.5">{t('operations.action')}</th>
                 )}
               </tr>
@@ -790,7 +883,7 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-slate-400">
+                  <td colSpan={9} className="p-6 text-center text-slate-400">
                     {t('operations.emptyFinancial')}
                   </td>
                 </tr>
@@ -799,33 +892,61 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
                   <tr key={r.id} className="border-b border-slate-100">
                     <td className="p-2.5 font-mono">{r.recordCode || `#${r.id}`}</td>
                     <td className="p-2.5">
-                      <div>#{r.userId}</div>
-                      {r.playerEmail && <div className="text-[10px] text-slate-500">{r.playerName || r.playerEmail}</div>}
+                      <div>#{r.userId} {r.playerAccountNumber ? `· ${r.playerAccountNumber}` : ''}</div>
+                      {(r.playerName || r.playerEmail) && (
+                        <div className="text-[10px] text-slate-500">{r.playerName || r.playerEmail}</div>
+                      )}
                     </td>
-                    <td className="p-2.5">{r.currency}</td>
-                    <td className="p-2.5 font-mono">{r.amount}</td>
+                    <td className="p-2.5 font-mono">
+                      <div>{Number(r.amount).toFixed(2)} {r.currency}</div>
+                      {r.approvedAmount && (
+                        <div className="text-[10px] text-[#13C66B]">Approved: {Number(r.approvedAmount).toFixed(2)}</div>
+                      )}
+                    </td>
                     <td className="p-2.5">
-                      <div>{r.entryType || r.method} {r.bankCode ? `(${r.bankCode})` : ''}</div>
+                      <div>{(r.entryType || r.method || '').replace(/_/g, ' ')} {r.bankCode ? `(${r.bankCode})` : ''}</div>
                       {r.destinationAddress && <div className="text-[10px] font-mono text-slate-500 truncate max-w-[160px]">{r.destinationAddress}</div>}
-                      {r.referenceNote && <div className="text-[10px] font-mono text-slate-500 truncate max-w-[160px]">Ref: {r.referenceNote}</div>}
                     </td>
-                    <td className="p-2.5 capitalize">{(r.status || r.referenceId || '').replace(/_/g, ' ')}</td>
-                    <td className="p-2.5 text-slate-500">{formatDateTime(r.createdAt)}</td>
-                    {canReviewFunds && subPage === 'funds-deposits' && (
-                      <td className="p-2.5 space-x-1">
-                        {(r.status === 'pending' || r.status === 'under_review' || r.status === 'processing') && (
+                    <td className="p-2.5">
+                      {r.referenceNote && <div className="text-[11px] font-mono text-slate-700 truncate max-w-[170px]">{r.referenceNote}</div>}
+                      {r.proofRef && <div className="text-[10px] text-[#1890FF]">Receipt attached</div>}
+                    </td>
+                    <td className="p-2.5">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                        r.status === 'completed' || r.status === 'approved' || r.status === 'completed_practice'
+                          ? 'bg-emerald-50 text-[#13C66B]'
+                          : r.status === 'rejected' || r.status === 'cancelled'
+                          ? 'bg-red-50 text-[#FF4D4F]'
+                          : 'bg-amber-50 text-amber-700'
+                      }`}>
+                        {(r.status || r.referenceId || '').replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="p-2.5 text-[11px] text-slate-600">{r.reviewerUsername || '—'}</td>
+                    <td className="p-2.5 text-slate-500 whitespace-nowrap">{formatDateTime(r.createdAt)}</td>
+                    {subPage === 'funds-deposits' && (
+                      <td className="p-2.5 space-x-1 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDeposit(r);
+                            setVerifyNote(r.verificationNote || '');
+                            setApprovedAmtInput(String(Number(r.amount)));
+                            setRejectReason('');
+                          }}
+                          className="px-2 py-0.5 rounded border border-slate-300 hover:bg-slate-50"
+                        >
+                          View Details
+                        </button>
+                        {canReviewFunds && r.method !== 'practice_grant' && (r.status === 'pending' || r.status === 'under_review' || r.status === 'processing') && (
                           <>
-                            {r.status === 'pending' && (
-                              <button type="button" onClick={() => reviewDeposit(r.id, 'under_review')} className="px-2 py-0.5 rounded bg-amber-500 text-white">Review</button>
-                            )}
-                            <button type="button" onClick={() => reviewDeposit(r.id, 'approved')} className="px-2 py-0.5 rounded bg-[#13C66B] text-white">Approve</button>
-                            <button type="button" onClick={() => reviewDeposit(r.id, 'rejected')} className="px-2 py-0.5 rounded bg-[#FF4D4F] text-white">Reject</button>
+                            <button type="button" disabled={actionBusy} onClick={() => reviewDeposit(r.id, 'completed')} className="px-2 py-0.5 rounded bg-[#13C66B] text-white">Complete / Approve</button>
                           </>
                         )}
                       </td>
                     )}
                     {canReviewFunds && subPage === 'funds-withdrawals' && (
-                      <td className="p-2.5 space-x-1">
+                      <td className="p-2.5 space-x-1 whitespace-nowrap">
                         {(r.status === 'pending' || r.status === 'processing') && (
                           <>
                             {r.status === 'pending' && (
@@ -844,6 +965,69 @@ export const OperationsPages: React.FC<{ subPage: string; permissions: string[] 
           </table>
         </div>
         </div>
+        )}
+
+        {selectedDeposit && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-lg border border-slate-200 max-w-xl w-full p-5 space-y-4 text-xs max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <h3 className="text-sm font-semibold text-slate-800">Deposit Details — {selectedDeposit.recordCode}</h3>
+                <button type="button" onClick={() => setSelectedDeposit(null)} className="text-slate-500 hover:text-slate-800">Close</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div><span className="text-slate-500">Player:</span> <strong>{selectedDeposit.playerName || selectedDeposit.playerEmail || `#${selectedDeposit.userId}`}</strong></div>
+                <div><span className="text-slate-500">Account ID:</span> <strong className="font-mono">{selectedDeposit.playerAccountNumber || `#${selectedDeposit.userId}`}</strong></div>
+                <div><span className="text-slate-500">Method:</span> <strong className="uppercase">{selectedDeposit.method}</strong> ({selectedDeposit.bankCode || selectedDeposit.network})</div>
+                <div><span className="text-slate-500">Submitted Amount:</span> <strong className="font-mono">{Number(selectedDeposit.amount).toFixed(4)} {selectedDeposit.currency}</strong></div>
+                <div><span className="text-slate-500">Status:</span> <strong className="uppercase">{selectedDeposit.status}</strong></div>
+                <div><span className="text-slate-500">Submitted At:</span> <strong>{formatDateTime(selectedDeposit.createdAt)}</strong></div>
+                <div className="col-span-2"><span className="text-slate-500">Transaction Ref / TxHash:</span> <strong className="font-mono break-all">{selectedDeposit.referenceNote}</strong></div>
+                {selectedDeposit.verificationNote && (
+                  <div className="col-span-2 p-2 rounded bg-slate-50 border border-slate-200">
+                    Verification Note: <strong>{selectedDeposit.verificationNote}</strong>
+                  </div>
+                )}
+                {selectedDeposit.rejectionReason && (
+                  <div className="col-span-2 p-2 rounded bg-red-50 border border-red-200 text-[#FF4D4F]">
+                    Rejection Reason: <strong>{selectedDeposit.rejectionReason}</strong>
+                  </div>
+                )}
+              </div>
+
+              {selectedDeposit.proofRef && selectedDeposit.proofRef.startsWith('/api/public/qr-images/') && (
+                <div className="space-y-1">
+                  <div className="font-semibold text-slate-700">Attached Payment Receipt</div>
+                  <img src={selectedDeposit.proofRef} alt="Payment receipt" className="max-h-60 object-contain border border-slate-200 rounded bg-slate-50 p-2" />
+                </div>
+              )}
+
+              {canReviewFunds && selectedDeposit.method !== 'practice_grant' && (selectedDeposit.status === 'pending' || selectedDeposit.status === 'under_review' || selectedDeposit.status === 'processing') && (
+                <div className="space-y-3 pt-3 border-t border-slate-200">
+                  <div className="space-y-1.5">
+                    <label className="block font-medium text-slate-700">Payment Verification Note</label>
+                    <div className="flex gap-2">
+                      <input type="text" value={verifyNote} onChange={(e) => setVerifyNote(e.target.value)} placeholder="Recipient, amount & ref verified..." className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded" />
+                      <button type="button" disabled={actionBusy} onClick={() => verifyDeposit(selectedDeposit.id, verifyNote)} className="px-3 py-1.5 bg-[#1890FF] text-white rounded font-medium">Verify Payment</button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block font-medium text-slate-700">Approved Amount (USDT)</label>
+                    <div className="flex gap-2">
+                      <input type="number" step="any" value={approvedAmtInput} onChange={(e) => setApprovedAmtInput(e.target.value)} className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded font-mono" />
+                      <button type="button" disabled={actionBusy} onClick={() => reviewDeposit(selectedDeposit.id, 'completed', verifyNote, Number(approvedAmtInput))} className="px-3 py-1.5 bg-[#13C66B] text-white rounded font-medium">Complete / Approve &amp; Credit</button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block font-medium text-slate-700">Reject Deposit (Reason Required)</label>
+                    <div className="flex gap-2">
+                      <input type="text" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="Reason for rejection (min 3 chars)" className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded" />
+                      <button type="button" disabled={actionBusy} onClick={() => reviewDeposit(selectedDeposit.id, 'rejected', rejectReason)} className="px-3 py-1.5 bg-[#FF4D4F] text-white rounded font-medium">Reject</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         )}
       </div>
     );
